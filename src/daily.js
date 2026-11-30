@@ -30,19 +30,71 @@ export function usablePillars({ pillars, learning }) {
   return pillars.filter((pillar) => pillar.type !== "learning" || learning.trim());
 }
 
+// The angles a featured-project post takes turns between, so a run of posts
+// about the same project tells its story instead of repeating itself.
+export const PROJECT_ANGLES = [
+  {
+    name: "why it exists",
+    description: "The problem this project solves, who has that problem, and why the author built it. Tell it as the project's story, using only the facts given.",
+  },
+  {
+    name: "how it works",
+    description: "Walk through how the project works, step by step, in plain language a business owner could follow. Explain one design decision and why it was made.",
+  },
+  {
+    name: "a lesson from building it",
+    description: "One specific engineering lesson or trade-off from building this project, taken from the facts given, and why it matters beyond this project.",
+  },
+  {
+    name: "what it could do for you",
+    description: "Who this project would help and what it would change for a business like theirs. If the facts say the author builds systems like this for clients, end with one low-key invitation to message the author. No hard sell.",
+  },
+];
+
+export function featuredActive(featured) {
+  return Boolean(featured && featured.every >= 1 && featured.name?.trim() && featured.about?.trim());
+}
+
+function projectPillar(featured, turn) {
+  const angle = PROJECT_ANGLES[turn % PROJECT_ANGLES.length];
+  return { name: `${featured.name.trim()}: ${angle.name}`, description: angle.description, type: "project" };
+}
+
+/** Finds the angle of a featured-project post again from its topic, for a rewrite. */
+export function projectPillarFor(topic) {
+  const angle = PROJECT_ANGLES.find((a) => String(topic).endsWith(`: ${a.name}`));
+  return { name: topic, description: angle?.description ?? "", type: "project" };
+}
+
+/**
+ * The theme for the post at position `index`. With a featured project, the
+ * first post after it's set and then every `every`-th post is about the project,
+ * telling its story in order, and the other themes take turns in between.
+ */
+export function pickPillar(settings, index) {
+  const pillars = usablePillars(settings);
+  const { featured } = settings;
+  if (featuredActive(featured)) {
+    const step = Math.max(0, index - (featured.start ?? 0));
+    if (step % featured.every === 0) return projectPillar(featured, step / featured.every);
+    if (!pillars.length) return projectPillar(featured, step);
+    return pillars[(index - Math.ceil(step / featured.every)) % pillars.length];
+  }
+  if (!pillars.length) throw new Error("Add a content theme first.");
+  return pillars[index % pillars.length];
+}
+
 /** Writes a draft from the account's next content theme, taking turns between themes. */
 export async function draftNextPost({ store, ai }, accountId, origin = "daily") {
   const account = store.getAccount(accountId);
   const { settings, analysis } = account;
-  const pillars = usablePillars(settings);
-  if (!pillars.length) throw new Error("Add a content theme first.");
-
-  const pillar = pillars[account.dailyIndex % pillars.length];
+  const pillar = pickPillar(settings, account.dailyIndex);
   const { text, sources } = await ai.write({
     pillar,
     profile: analysis,
     voice: settings.voice,
     learning: settings.learning,
+    featured: settings.featured,
     recentOpenings: store.recentOpenings(accountId),
   });
   store.advancePillar(accountId);

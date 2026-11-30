@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS = {
   autoPostDaily: true,
   draftTime: "10:00",
   pillars: [],
+  // A project of yours that every few posts are about. Off until it has a name and a description.
+  featured: { name: "", about: "", link: "", every: 3 },
 };
 
 function hydrate(row) {

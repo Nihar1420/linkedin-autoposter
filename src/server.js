@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { MAX_POST_LENGTH } from "./prompts.js";
-import { draftNextPost } from "./daily.js";
+import { draftNextPost, featuredActive, projectPillarFor } from "./daily.js";
 import { publishPost } from "./publisher.js";
 import { isValidTime, isValidTimeZone, nextSlot } from "./schedule.js";
 import {
@@ -330,7 +330,13 @@ export function createApp({ store, ai, linkedin, dryRun, setupCode = null, model
       voice: settings.voice,
       profile: analysis,
       learning: settings.learning,
-      pillar: post.pillar_type ? { name: post.topic, type: post.pillar_type } : null,
+      featured: settings.featured,
+      pillar:
+        post.pillar_type === "project"
+          ? projectPillarFor(post.topic)
+          : post.pillar_type
+            ? { name: post.topic, type: post.pillar_type }
+            : null,
       previous: post.body,
       feedback: String(req.body.feedback ?? "").trim(),
     });
@@ -380,7 +386,7 @@ export function createApp({ store, ai, linkedin, dryRun, setupCode = null, model
   app.post("/api/accounts/:id/settings", (req, res) => {
     const account = loadAccount(req.params.id, req.user);
     const next = { ...account.settings };
-    const { days, time, draftTime, timezone, voice, learning, autoApprove, dailyDrafts, autoPostDaily, pillars } = req.body;
+    const { days, time, draftTime, timezone, voice, learning, autoApprove, dailyDrafts, autoPostDaily, pillars, featured } = req.body;
 
     if (days !== undefined) {
       if (!Array.isArray(days) || !days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) {
@@ -407,6 +413,22 @@ export function createApp({ store, ai, linkedin, dryRun, setupCode = null, model
         description: String(description ?? "").trim(),
         type,
       }));
+    }
+    if (featured !== undefined) {
+      const every = Number(featured?.every);
+      if (!Number.isInteger(every) || every < 0 || every > 7) throw new UserError("Choose how often to post about the project.");
+      const link = String(featured.link ?? "").trim();
+      if (link && !/^https?:\/\/\S+$/.test(link)) throw new UserError("The project link should start with https://");
+      const before = account.settings.featured;
+      next.featured = {
+        name: String(featured.name ?? "").trim().slice(0, 80),
+        about: String(featured.about ?? "").trim().slice(0, 4000),
+        link,
+        every,
+      };
+      // A new project starts its story from the first angle with the next post.
+      const restart = !featuredActive(before) || before.name !== next.featured.name;
+      next.featured.start = restart ? account.dailyIndex : (before.start ?? 0);
     }
     if (voice !== undefined) next.voice = String(voice);
     if (learning !== undefined) next.learning = String(learning);

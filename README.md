@@ -71,6 +71,10 @@ Your topic ─┐                             ▼
 - **Logins:** usernames and passwords stored as scrypt hashes, with a sign-in
   cookie that lasts 30 days. New people join through single-use invite links.
 - **LinkedIn:** OpenID Connect sign-in and the Posts API (`/rest/posts`).
+- **Featured project:** optionally, every few posts are about one project of
+  yours, written only from the facts you give it. They take turns between four
+  angles in order: why it exists, how it works, a lesson from building it, and
+  what it could do for the reader.
 - **Scheduling:** a timer inside the app checks every 30 seconds for posts that
   are due, and every minute for daily drafts.
 
@@ -112,12 +116,13 @@ Your topic ─┐                             ▼
 - **Logins and invites:** each person has their own login and sees only their own
   accounts and posts.
 - **Automatic daily posting.**
+- **Featured project:** also checked with one real Sonnet draft.
 - **Claude Sonnet 5.5:** the earlier real tests used Opus 5.5. Run one draft to
   check you're happy with Sonnet's writing.
 - **Grok support:** the Grok key provided earlier was rejected, so real Grok calls
   are untested.
 
-There are 70 automated tests; run them with `npm test`.
+There are 75 automated tests; run them with `npm test`.
 
 ### Current setup on this Mac
 

@@ -105,6 +105,34 @@
     </section>
 
     <section>
+      <details class="card settings">
+        <summary><span class="summary-title">Featured project</span> <span id="featured-summary" class="summary-detail">optional</span></summary>
+        <form id="featured">
+          <p class="hint">Something you built that you want people to know about. Every few posts will be about it, each from a different angle: why it exists, how it works, a lesson from building it, and what it could do for the reader.</p>
+          <label>Project name <input id="featured-name" maxlength="80" placeholder="e.g. AgentHire"></label>
+          <label>What it is and what it does
+            <textarea id="featured-about" rows="8"
+              placeholder="Only true facts: what it does, how it's built, real results, and whether you build things like it for clients. The AI uses nothing else."></textarea>
+          </label>
+          <label>Link <span class="hint">optional; LinkedIn tends to show posts with links to fewer people</span>
+            <input id="featured-link" type="url" placeholder="https://github.com/...">
+          </label>
+          <label class="short">How often
+            <select id="featured-every">
+              <option value="0">Never (paused)</option>
+              <option value="1">Every post</option>
+              <option value="2">1 in 2 posts</option>
+              <option value="3">1 in 3 posts</option>
+              <option value="4">1 in 4 posts</option>
+              <option value="5">1 in 5 posts</option>
+            </select>
+          </label>
+          <button type="submit">Save</button>
+        </form>
+      </details>
+    </section>
+
+    <section>
       <details class="card settings" id="profile-card">
         <summary><span class="summary-title">Profile check</span> <span id="profile-summary" class="summary-detail"></span></summary>
         <div id="profile"></div>

@@ -300,11 +300,21 @@ function fillSettings() {
   $("autoApprove").checked = settings.autoApprove;
   $("learning").value = settings.learning;
   $("pillars").replaceChildren(...settings.pillars.map(pillarRow));
+  const { featured } = settings;
+  $("featured-name").value = featured.name;
+  $("featured-about").value = featured.about;
+  $("featured-link").value = featured.link;
+  $("featured-every").value = String(featured.every);
   settingsFor = state.account.id;
 }
 
 function renderSpending() {
   $("schedule-summary").textContent = describeSchedule(state.settings);
+  const { featured } = state.settings;
+  $("featured-summary").textContent =
+    featured.name && featured.about && featured.every
+      ? `${featured.name}, ${featured.every === 1 ? "every post" : `1 in ${featured.every} posts`}`
+      : "optional";
   const { budget } = state;
   $("spending").textContent = budget?.limit
     ? `AI spending this month, for everyone using the app: $${budget.spent.toFixed(2)} of $${budget.limit.toFixed(2)}. Writing pauses if the limit is reached, until next month.`
@@ -502,6 +512,20 @@ $("style").addEventListener("submit", (event) => {
       learning: $("learning").value,
       autoApprove: $("autoApprove").checked,
       pillars: readPillars(),
+    },
+  }), "Saved.");
+});
+
+$("featured").addEventListener("submit", (event) => {
+  event.preventDefault();
+  act(event.submitter, () => api(`/api/accounts/${state.account.id}/settings`, {
+    body: {
+      featured: {
+        name: $("featured-name").value,
+        about: $("featured-about").value,
+        link: $("featured-link").value,
+        every: Number($("featured-every").value),
+      },
     },
   }), "Saved.");
 });

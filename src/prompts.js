@@ -94,7 +94,7 @@ export function splitSources(reply) {
   return { text: reply.slice(0, match.index).trim(), urls };
 }
 
-export function buildPrompt({ topic, notes, voice, profile, learning, pillar, recentOpenings, previous, feedback }) {
+export function buildPrompt({ topic, notes, voice, profile, learning, featured, pillar, recentOpenings, previous, feedback }) {
   const parts = [`Today's date: ${new Date().toISOString().slice(0, 10)}`];
   if (profile) {
     parts.push(
@@ -107,6 +107,12 @@ export function buildPrompt({ topic, notes, voice, profile, learning, pillar, re
   if (pillar) {
     parts.push(`Post theme: ${pillar.name}${pillar.description ? `\n${pillar.description}` : ""}`);
     if (pillar.type === "learning") parts.push(`What the author is learning now:\n${learning}`);
+    if (pillar.type === "project" && featured) {
+      parts.push(
+        `This post is about the author's project, ${featured.name}. Facts about it, the only ones you may use: don't add features, numbers, users, clients or results that aren't here.\n${featured.about}`,
+      );
+      if (featured.link?.trim()) parts.push(`Include this link once, on its own line just before the hashtags: ${featured.link.trim()}`);
+    }
     if (pillar.type === "news") {
       parts.push("Search the web for one recent development that people in this field are talking about and this audience should know about, and write about it.");
     }

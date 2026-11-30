@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openStore } from "../src/db.js";
 import { createLinkedIn, escapeForLinkedIn } from "../src/linkedin.js";
-import { runDailyDrafts } from "../src/daily.js";
+import { pickPillar, runDailyDrafts } from "../src/daily.js";
+import { buildPrompt } from "../src/prompts.js";
 import { publishDuePosts } from "../src/publisher.js";
 import { createApp } from "../src/server.js";
 import { hashToken } from "../src/auth.js";
@@ -448,6 +449,66 @@ test("daily drafts take turns through the themes", async () => {
   for (const day of ["06", "07", "08"]) await runDailyDrafts(deps, at(`2026-11-${day}T09:00:00Z`));
   const topics = store.listPosts(1).map((p) => p.topic).reverse();
   assert.deepEqual(topics, ["The ideal FDE", "New for FDEs", "What I'm learning"]);
+});
+
+const FEATURED = { name: "AgentHire", about: "Finds leads and writes outreach.", link: "", every: 3 };
+
+test("a featured project gets the next post and then every third, telling its story in order", () => {
+  const settings = { pillars: ANALYSIS.pillars, learning: "Agent evals", featured: { ...FEATURED, start: 4 } };
+  const topics = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => pickPillar(settings, i).name);
+  assert.deepEqual(topics, [
+    "AgentHire: why it exists", "New for FDEs", "What I'm learning",
+    "AgentHire: how it works", "The ideal FDE", "New for FDEs",
+    "AgentHire: a lesson from building it", "What I'm learning", "The ideal FDE",
+    "AgentHire: what it could do for you",
+  ]);
+});
+
+test("saving a new project restarts its story; editing the same one doesn't", async () => {
+  await connect();
+  store.advancePillar(1);
+  store.advancePillar(1);
+  let res = await post("/api/accounts/1/settings", { featured: FEATURED });
+  assert.equal(res.data.settings.featured.start, 2);
+  store.advancePillar(1);
+  res = await post("/api/accounts/1/settings", { featured: { ...FEATURED, about: "Better facts." } });
+  assert.equal(res.data.settings.featured.start, 2);
+  res = await post("/api/accounts/1/settings", { featured: { ...FEATURED, name: "Other" } });
+  assert.equal(res.data.settings.featured.start, 3);
+});
+
+test("a featured project without a description, or paused, changes nothing", () => {
+  for (const featured of [{ ...FEATURED, about: " " }, { ...FEATURED, every: 0 }]) {
+    const settings = { pillars: ANALYSIS.pillars, learning: "Agent evals", featured };
+    assert.equal(pickPillar(settings, 0).name, "The ideal FDE");
+  }
+});
+
+test("a project post is written only from the project's facts, and a rewrite keeps them", async () => {
+  await setUpDaily({ featured: { ...FEATURED, every: 1, link: "https://github.com/x/agenthire" } });
+  await runDailyDrafts({ store, ai: { write: async (i) => (aiCalls.push(i), { text: "x", sources: [] }) } }, at("2026-11-06T09:00:00Z"));
+  const prompt = buildPrompt(aiCalls[0]);
+  assert.match(prompt, /Finds leads and writes outreach\./);
+  assert.match(prompt, /don't add features, numbers, users, clients or results/);
+  assert.match(prompt, /https:\/\/github\.com\/x\/agenthire/);
+
+  const draft = store.listPosts(1)[0];
+  assert.equal(draft.topic, "AgentHire: why it exists");
+  await post(`/api/posts/${draft.id}/regenerate`, { feedback: "Shorter" });
+  const rewrite = aiCalls.at(-1);
+  assert.equal(rewrite.pillar.type, "project");
+  assert.match(rewrite.pillar.description, /problem this project solves/);
+  assert.match(buildPrompt(rewrite), /Finds leads and writes outreach\./);
+});
+
+test("featured project settings are checked", async () => {
+  await connect();
+  const bad = await post("/api/accounts/1/settings", { featured: { ...FEATURED, link: "javascript:alert(1)" } });
+  assert.equal(bad.status, 400);
+  const often = await post("/api/accounts/1/settings", { featured: { ...FEATURED, every: 9 } });
+  assert.equal(often.status, 400);
+  const ok = await post("/api/accounts/1/settings", { featured: { ...FEATURED, name: "  AgentHire " } });
+  assert.equal(ok.data.settings.featured.name, "AgentHire");
 });
 
 test("a learning post is skipped until there's something real to say", async () => {
